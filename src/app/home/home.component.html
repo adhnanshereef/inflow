@@ -11,10 +11,10 @@
       <a href="https://github.com/adhnanshereef/inflow" target="_blank" rel="noopener noreferrer">GitHub <span aria-hidden="true">↗</span></a>
     </nav>
 
-    <button class="theme-toggle" type="button" (click)="toggleTheme()" [attr.aria-label]="theme === 'light' ? 'Switch to dark theme' : 'Switch to light theme'" [attr.aria-pressed]="theme === 'dark'">
+    <button class="theme-toggle" type="button" (click)="toggleTheme()" [attr.aria-label]="theme === 'light' ? 'Switch to dark theme' : 'Switch to light theme'" [attr.title]="themePreference === 'system' ? 'Following browser theme · ' + theme : 'Using ' + theme + ' theme'" [attr.aria-pressed]="theme === 'dark'">
       <svg *ngIf="theme === 'light'" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.2 15.1A8.3 8.3 0 0 1 8.9 3.8 8.8 8.8 0 1 0 20.2 15.1Z" /></svg>
       <svg *ngIf="theme === 'dark'" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" /></svg>
-      <span>{{ theme === 'light' ? 'Light' : 'Dark' }}</span>
+      <span>{{ themePreference === 'system' ? 'System' : (theme === 'light' ? 'Light' : 'Dark') }}</span>
     </button>
   </header>
 
@@ -56,6 +56,7 @@
         </div>
 
         <form class="request-form" [formGroup]="requestForm" (ngSubmit)="onSendRequest()">
+          <p class="request-step"><span>01</span> Enter an API URL and choose a method</p>
           <div class="request-url-row">
             <label class="sr-only" for="request-method">HTTP method</label>
             <select id="request-method" class="method-select" formControlName="method">
@@ -70,9 +71,10 @@
             <button *ngIf="requestState === 'loading'" class="cancel-button" type="button" (click)="cancelRequest()">Cancel</button>
           </div>
 
+          <div class="options-step"><span>02</span><div><strong>Fine-tune your request</strong><p>These are optional. Most simple GET requests only need a URL.</p></div></div>
           <nav class="request-tabs" aria-label="Request settings">
-            <button type="button" [class.active]="activeSection === 'params'" (click)="setSection('params')">Params <span class="tab-count">{{ parameters.length }}</span></button>
-            <button type="button" [class.active]="activeSection === 'headers'" (click)="setSection('headers')">Headers <span class="tab-count">{{ headers.length }}</span></button>
+            <button type="button" [class.active]="activeSection === 'params'" (click)="setSection('params')">Query params <span *ngIf="parameterCount > 0" class="tab-count">{{ parameterCount }}</span></button>
+            <button type="button" [class.active]="activeSection === 'headers'" (click)="setSection('headers')">Headers <span *ngIf="headerCount > 0" class="tab-count">{{ headerCount }}</span></button>
             <button type="button" [class.active]="activeSection === 'body'" (click)="setSection('body')">Body</button>
             <button type="button" [class.active]="activeSection === 'auth'" (click)="setSection('auth')">Authorization</button>
           </nav>
@@ -86,13 +88,13 @@
               </div>
             </div>
             <div class="pair-list" formArrayName="parameters">
-              <div class="pair-row pair-header" aria-hidden="true"><span>KEY</span><span>VALUE</span><span></span></div>
+              <div *ngIf="parameters.length > 0" class="pair-row pair-header" aria-hidden="true"><span>PARAMETER NAME</span><span>VALUE</span><span></span></div>
               <div class="pair-row" *ngFor="let parameter of parameters.controls; let i = index" [formGroupName]="i">
                 <input type="text" formControlName="key" [attr.aria-label]="'Parameter ' + (i + 1) + ' key'" placeholder="Key" />
                 <input type="text" formControlName="value" [attr.aria-label]="'Parameter ' + (i + 1) + ' value'" placeholder="Value" />
                 <button class="row-remove" type="button" [attr.aria-label]="'Remove parameter ' + (i + 1)" (click)="removeParameter(i)">×</button>
               </div>
-              <p *ngIf="parameters.length === 0" class="empty-note">No parameters yet. Add one to get started.</p>
+              <p *ngIf="parameters.length === 0" class="empty-note">No query parameters added. Leave this empty unless the API requires them.</p>
             </div>
           </section>
 
@@ -105,19 +107,19 @@
               </div>
             </div>
             <div class="pair-list" formArrayName="headers">
-              <div class="pair-row pair-header" aria-hidden="true"><span>HEADER</span><span>VALUE</span><span></span></div>
+              <div *ngIf="headers.length > 0" class="pair-row pair-header" aria-hidden="true"><span>HEADER NAME</span><span>VALUE</span><span></span></div>
               <div class="pair-row" *ngFor="let header of headers.controls; let i = index" [formGroupName]="i">
                 <input type="text" formControlName="key" [attr.aria-label]="'Header ' + (i + 1) + ' name'" placeholder="Header name" />
                 <input type="text" formControlName="value" [attr.aria-label]="'Header ' + (i + 1) + ' value'" placeholder="Value" />
                 <button class="row-remove" type="button" [attr.aria-label]="'Remove header ' + (i + 1)" (click)="removeHeader(i)">×</button>
               </div>
-              <p *ngIf="headers.length === 0" class="empty-note">No custom headers yet.</p>
+              <p *ngIf="headers.length === 0" class="empty-note">No custom headers added. Add one only when the endpoint requires it.</p>
             </div>
           </section>
 
           <section *ngIf="activeSection === 'body'" class="editor-section body-section" aria-labelledby="body-title">
             <div class="editor-heading">
-              <div><h3 id="body-title">Request body</h3><p>Choose a format and add a payload.</p></div>
+              <div><h3 id="body-title">Request body</h3><p>JSON is a good default. Use another format if the API asks for it.</p></div>
               <label class="content-type-control"><span>CONTENT TYPE</span>
                 <select formControlName="contentType">
                   <option value="application/json">JSON</option>
@@ -133,12 +135,51 @@
 
           <section *ngIf="activeSection === 'auth'" class="editor-section auth-section" aria-labelledby="auth-title">
             <div class="editor-heading">
-              <div><h3 id="auth-title">Authorization</h3><p>Credentials stay in this browser and are sent only to your endpoint.</p></div>
+              <div><h3 id="auth-title">Authorization</h3><p>{{ authDescription }}</p></div>
             </div>
-            <label class="auth-toggle"><input type="checkbox" formControlName="authorizationEnabled" /><span class="toggle-track"></span><span>Attach an Authorization header</span></label>
-            <label class="field-label" for="authorization-value">Authorization value</label>
-            <input id="authorization-value" class="auth-input" type="password" formControlName="authorization" placeholder="Bearer your-token" autocomplete="off" />
-            <p class="editor-footnote">For example: <code>Bearer your-token</code>. This value is never saved by Inflow.</p>
+            <label class="auth-method-control" for="auth-type">Authentication type
+              <select id="auth-type" formControlName="authType">
+                <option value="none">No authentication</option>
+                <option value="bearer">Bearer token</option>
+                <option value="basic">Basic username and password</option>
+                <option value="apiKey">API key</option>
+              </select>
+            </label>
+
+            <div *ngIf="requestForm.controls.authType.value === 'bearer'" class="auth-fields">
+              <label class="auth-field" for="bearer-token">Bearer token
+                <input id="bearer-token" type="password" formControlName="bearerToken" placeholder="Paste your access token" autocomplete="off" />
+              </label>
+            </div>
+
+            <div *ngIf="requestForm.controls.authType.value === 'basic'" class="auth-fields">
+              <label class="auth-field" for="basic-username">Username
+                <input id="basic-username" type="text" formControlName="basicUsername" placeholder="Username" autocomplete="off" />
+              </label>
+              <label class="auth-field" for="basic-password">Password
+                <input id="basic-password" type="password" formControlName="basicPassword" placeholder="Password" autocomplete="off" />
+              </label>
+            </div>
+
+            <div *ngIf="requestForm.controls.authType.value === 'apiKey'" class="api-key-settings">
+              <label class="auth-method-control" for="api-key-location">Send the API key in
+                <select id="api-key-location" formControlName="apiKeyLocation">
+                  <option value="header">A request header (recommended)</option>
+                  <option value="query">A query parameter</option>
+                </select>
+              </label>
+              <div class="auth-fields">
+                <label class="auth-field" for="api-key-name">{{ requestForm.controls.apiKeyLocation.value === 'header' ? 'Header name' : 'Parameter name' }}
+                  <input id="api-key-name" type="text" formControlName="apiKeyName" [placeholder]="requestForm.controls.apiKeyLocation.value === 'header' ? 'X-API-Key' : 'api_key'" autocomplete="off" />
+                </label>
+                <label class="auth-field" for="api-key-value">API key
+                  <input id="api-key-value" type="password" formControlName="apiKeyValue" placeholder="Paste your API key" autocomplete="off" />
+                </label>
+              </div>
+              <p *ngIf="requestForm.controls.apiKeyLocation.value === 'query'" class="auth-warning">Query keys become part of the URL and may be recorded in server logs. Use a header when the API supports it.</p>
+            </div>
+
+            <p class="auth-privacy-note">Credentials stay in memory only. Inflow does not save or share them.</p>
           </section>
         </form>
 
@@ -194,7 +235,7 @@
       <div class="about-rule"><span>01</span><span>Built for curiosity</span><span>02</span><span>Private by default</span><span>03</span><span>Yours to explore</span></div>
     </section>
 
-    <app-download></app-download>
+    <app-download *ngIf="showDownloadSection"></app-download>
   </main>
 
   <footer class="site-footer">

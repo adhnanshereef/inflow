@@ -11,6 +11,14 @@ describe('HomeComponent', () => {
   let httpTesting: HttpTestingController;
 
   beforeEach(() => {
+    localStorage.removeItem('inflow-theme-preference');
+    spyOn(window, 'matchMedia').and.returnValue(
+      jasmine.createSpyObj<MediaQueryList>(
+        'systemTheme',
+        ['addEventListener', 'removeEventListener'],
+        { matches: true }
+      )
+    );
     TestBed.configureTestingModule({
       imports: [HomeComponent],
       providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), provideZonelessChangeDetection()]
@@ -27,8 +35,26 @@ describe('HomeComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  it('keeps the download section out of the rendered page until enabled', () => {
+    expect(fixture.nativeElement.querySelector('app-download')).toBeNull();
+  });
+
+  it('uses the browser theme without saving a preference until the user changes it', () => {
+    expect(component.theme).toBe('dark');
+    expect(component.themePreference).toBe('system');
+    expect(localStorage.getItem('inflow-theme-preference')).toBeNull();
+    expect(document.documentElement.hasAttribute('data-theme')).toBeFalse();
+
+    component.toggleTheme();
+
+    expect(component.theme).toBe('light');
+    expect(localStorage.getItem('inflow-theme-preference')).toBe('light');
+    expect(document.documentElement.dataset['theme']).toBe('light');
+  });
+
   it('encodes query parameters and keeps parameters already in the URL', () => {
     component.requestForm.controls.url.setValue('https://example.com/items?existing=one');
+    component.addParameter();
     const parameter = component.parameters.at(0);
     parameter.controls.key.setValue('space key');
     parameter.controls.value.setValue('value with space');
@@ -56,7 +82,7 @@ describe('HomeComponent', () => {
 
   it('keeps the response body and status for server errors', () => {
     component.onSendRequest();
-    const request = httpTesting.expectOne('https://catfact.ninja/fact');
+    const request = httpTesting.expectOne('https://dummyjson.com/products/1');
     request.flush('resource missing', { status: 404, statusText: 'Not Found' });
 
     expect(component.requestState).toBe('error');
@@ -64,15 +90,51 @@ describe('HomeComponent', () => {
     expect(component.responseBody).toBe('resource missing');
   });
 
-  it('updates the response view as soon as the async request completes', async () => {
-    fixture.autoDetectChanges();
+  it('sends bearer and basic credentials using standard authorization headers', () => {
+    component.requestForm.controls.authType.setValue('bearer');
+    component.requestForm.controls.bearerToken.setValue('sample-token');
+    component.onSendRequest();
+    const bearerRequest = httpTesting.expectOne('https://dummyjson.com/products/1');
+    expect(bearerRequest.request.headers.get('Authorization')).toBe('Bearer sample-token');
+    bearerRequest.flush('ok');
+
+    component.requestForm.controls.authType.setValue('basic');
+    component.requestForm.controls.basicUsername.setValue('sample-user');
+    component.requestForm.controls.basicPassword.setValue('sample-pass');
+    component.onSendRequest();
+    const basicRequest = httpTesting.expectOne('https://dummyjson.com/products/1');
+    expect(basicRequest.request.headers.get('Authorization')).toBe(`Basic ${btoa('sample-user:sample-pass')}`);
+    basicRequest.flush('ok');
+  });
+
+  it('encodes API keys as query parameters when query placement is selected', () => {
+    component.requestForm.controls.authType.setValue('apiKey');
+    component.requestForm.controls.apiKeyLocation.setValue('query');
+    component.requestForm.controls.apiKeyValue.setValue('secret/value');
     component.onSendRequest();
 
-    httpTesting.expectOne('https://catfact.ninja/fact').flush(
+    const request = httpTesting.expectOne('https://dummyjson.com/products/1?api_key=secret%2Fvalue');
+    expect(request.request.urlWithParams).toBe('https://dummyjson.com/products/1?api_key=secret%2Fvalue');
+    request.flush('ok');
+  });
+
+  it('sends an API key in the selected request header', () => {
+    component.requestForm.controls.authType.setValue('apiKey');
+    component.requestForm.controls.apiKeyValue.setValue('sample-api-key');
+    component.onSendRequest();
+
+    const request = httpTesting.expectOne('https://dummyjson.com/products/1');
+    expect(request.request.headers.get('X-API-Key')).toBe('sample-api-key');
+    request.flush('ok');
+  });
+
+  it('updates the response view as soon as the async request completes', () => {
+    component.onSendRequest();
+
+    httpTesting.expectOne('https://dummyjson.com/products/1').flush(
       '{"fact":"A browser-rendered response.","length":31}',
       { headers: { 'content-type': 'application/json' } }
     );
-    await fixture.whenStable();
 
     expect(fixture.nativeElement.querySelector('.status-pill')?.textContent).toContain('200');
     expect(fixture.nativeElement.querySelector('.response-body')?.textContent).toContain('browser-rendered');

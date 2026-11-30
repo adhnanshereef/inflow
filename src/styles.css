@@ -43,6 +43,30 @@
   --grid: rgb(235 241 229 / 4%);
 }
 
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --page: #090a09;
+    --surface: #111311;
+    --surface-raised: #171a17;
+    --surface-soft: #1d211d;
+    --ink: #f2f3ed;
+    --muted: #a0a49b;
+    --faint: #747a70;
+    --line: #292d29;
+    --line-strong: #3a4039;
+    --accent: #50c47b;
+    --accent-bright: #66d48e;
+    --accent-soft: #172a1d;
+    --accent-ink: #72dc99;
+    --error: #ff9385;
+    --error-soft: #321b18;
+    --code: #0c0e0c;
+    --shadow: 0 22px 90px rgb(0 0 0 / 42%), 0 2px 8px rgb(0 0 0 / 25%);
+    --grid: rgb(235 241 229 / 4%);
+  }
+}
+
 * {
   box-sizing: border-box;
 }
@@ -436,6 +460,30 @@ a {
   padding: 20px 21px 16px;
 }
 
+.request-step {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 0 12px;
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.request-step > span,
+.options-step > span {
+  display: grid;
+  width: 21px;
+  height: 21px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-family: 'DM Mono', monospace;
+  font-size: 9px;
+}
+
 .request-url-row {
   display: grid;
   grid-template-columns: 105px minmax(100px, 1fr) auto;
@@ -444,8 +492,7 @@ a {
 
 .method-select,
 .url-input,
-.pair-row input,
-.auth-input {
+.pair-row input {
   min-width: 0;
   height: 44px;
   border: 1px solid var(--line-strong);
@@ -470,10 +517,6 @@ a {
 
 .url-input::placeholder,
 .pair-row input::placeholder,
-.auth-input::placeholder {
-  color: var(--faint);
-}
-
 .send-button {
   min-width: 132px;
   min-height: 44px;
@@ -496,6 +539,30 @@ a {
 .send-button:disabled {
   cursor: wait;
   opacity: .8;
+}
+
+.options-step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.options-step > div {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.options-step strong {
+  color: var(--ink);
+  font-size: 11px;
+}
+
+.options-step p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 10px;
 }
 
 .cancel-button,
@@ -634,7 +701,7 @@ a {
 }
 
 .pair-row input:focus,
-.auth-input:focus,
+.auth-field input:focus,
 .url-input:focus {
   border-color: var(--accent);
 }
@@ -712,7 +779,7 @@ a {
 }
 
 .body-editor:disabled,
-.auth-input:disabled {
+.auth-field input:disabled {
   cursor: not-allowed;
   opacity: .56;
 }
@@ -729,72 +796,73 @@ a {
 }
 
 .auth-section {
-  min-height: 242px;
+  min-height: 270px;
 }
 
-.auth-toggle {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--ink);
-  cursor: pointer;
-  font-size: 11px;
-}
-
-.auth-toggle input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
-}
-
-.toggle-track {
-  position: relative;
-  width: 31px;
-  height: 18px;
-  border-radius: 99px;
-  background: var(--line-strong);
-  transition: background 140ms ease;
-}
-
-.toggle-track::after {
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--surface-raised);
-  content: '';
-  transition: transform 140ms ease;
-}
-
-.auth-toggle input:checked + .toggle-track {
-  background: var(--accent);
-}
-
-.auth-toggle input:checked + .toggle-track::after {
-  transform: translateX(13px);
-}
-
-.auth-toggle input:focus-visible + .toggle-track {
-  outline: 3px solid var(--accent-bright);
-  outline-offset: 3px;
-}
-
-.field-label {
-  display: block;
-  margin: 20px 0 7px;
+.auth-method-control {
+  display: grid;
+  width: min(100%, 430px);
+  gap: 7px;
   color: var(--muted);
   font-size: 10px;
   font-weight: 600;
 }
 
-.auth-input {
-  width: min(100%, 560px);
+.auth-method-control select,
+.auth-field input {
+  width: 100%;
+  min-width: 0;
+  height: 40px;
   padding: 0 11px;
-  font-family: 'DM Mono', monospace;
+  border: 1px solid var(--line-strong);
+  border-radius: 5px;
+  background: var(--surface-raised);
+  color: var(--ink);
   font-size: 11px;
+}
+
+.auth-fields {
+  display: grid;
+  max-width: 850px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 13px;
+  margin-top: 15px;
+}
+
+.auth-field {
+  display: grid;
+  min-width: 0;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.auth-field input {
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+}
+
+.auth-field input::placeholder {
+  color: var(--faint);
+}
+
+.api-key-settings {
+  margin-top: 15px;
+}
+
+.auth-privacy-note,
+.auth-warning {
+  margin: 15px 0 0;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.auth-warning {
+  padding: 9px 11px;
+  border-left: 2px solid #d4a948;
+  background: var(--surface-soft);
 }
 
 .response-panel {
@@ -1317,6 +1385,21 @@ kbd {
     padding: 13px 13px 12px;
   }
 
+  .options-step {
+    align-items: flex-start;
+  }
+
+  .options-step > div {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .options-step p {
+    font-size: 9px;
+    line-height: 1.5;
+  }
+
   .request-url-row {
     grid-template-columns: 86px minmax(0, 1fr);
     gap: 7px;
@@ -1348,7 +1431,7 @@ kbd {
 
   .request-tabs button {
     height: 45px;
-    font-size: 10px;
+    font-size: 9px;
   }
 
   .editor-section {
@@ -1387,6 +1470,11 @@ kbd {
   .pair-row input {
     padding: 0 7px;
     font-size: 9px;
+  }
+
+  .auth-fields {
+    grid-template-columns: 1fr;
+    gap: 11px;
   }
 
   .body-section {

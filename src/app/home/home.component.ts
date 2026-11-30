@@ -1,5 +1,6 @@
 import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
-import { ChangeDetectorRef, Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
+import { ChangeDetectorRef, Component, DestroyRef, OnInit, PLATFORM_ID, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -10,6 +11,9 @@ import { DownloadComponent } from '../download/download.component';
 type RequestMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD' | 'OPTIONS';
 type RequestSection = 'params' | 'headers' | 'body' | 'auth';
 type Theme = 'light' | 'dark';
+type ThemePreference = Theme | 'system';
+type AuthType = 'none' | 'bearer' | 'basic' | 'apiKey';
+type ApiKeyLocation = 'header' | 'query';
 
 type PairGroup = FormGroup<{
   key: FormControl<string>;
@@ -26,18 +30,26 @@ export class HomeComponent implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly destroyRef = inject(DestroyRef);
   private readonly changeDetector = inject(ChangeDetectorRef);
+  private readonly platformId = inject(PLATFORM_ID);
   private activeRequest?: Subscription;
   private requestStartedAt = 0;
+  private systemThemeQuery?: MediaQueryList;
 
   readonly methods: RequestMethod[] = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'];
   readonly currentYear = new Date().getFullYear();
+  readonly showDownloadSection = false;
   readonly requestForm = new FormGroup({
     method: new FormControl<RequestMethod>('GET', { nonNullable: true }),
-    url: new FormControl('https://catfact.ninja/fact', { nonNullable: true }),
+    url: new FormControl('https://dummyjson.com/products/1', { nonNullable: true }),
     contentType: new FormControl('application/json', { nonNullable: true }),
     body: new FormControl('{\n  "title": "Hello from Inflow",\n  "body": "A clean request workspace.",\n  "userId": 1\n}', { nonNullable: true }),
-    authorizationEnabled: new FormControl(false, { nonNullable: true }),
-    authorization: new FormControl('', { nonNullable: true }),
+    authType: new FormControl<AuthType>('none', { nonNullable: true }),
+    bearerToken: new FormControl('', { nonNullable: true }),
+    basicUsername: new FormControl('', { nonNullable: true }),
+    basicPassword: new FormControl('', { nonNullable: true }),
+    apiKeyLocation: new FormControl<ApiKeyLocation>('header', { nonNullable: true }),
+    apiKeyName: new FormControl('X-API-Key', { nonNullable: true }),
+    apiKeyValue: new FormControl('', { nonNullable: true }),
     parameters: new FormArray<PairGroup>([]),
     headers: new FormArray<PairGroup>([])
   });
@@ -45,6 +57,7 @@ export class HomeComponent implements OnInit {
   activeSection: RequestSection = 'params';
   responseSection: 'body' | 'headers' = 'body';
   theme: Theme = 'light';
+  themePreference: ThemePreference = 'system';
   requestState: 'idle' | 'loading' | 'success' | 'error' = 'idle';
   responseStatus: number | null = null;
   responseStatusText = '';
@@ -64,6 +77,27 @@ export class HomeComponent implements OnInit {
     return this.requestForm.controls.headers;
   }
 
+  get parameterCount(): number {
+    return this.parameters.controls.filter((parameter) => parameter.controls.key.value.trim()).length;
+  }
+
+  get headerCount(): number {
+    return this.headers.controls.filter((header) => header.controls.key.value.trim()).length;
+  }
+
+  get authDescription(): string {
+    switch (this.requestForm.controls.authType.value) {
+      case 'bearer':
+        return 'Inflow adds the token as an Authorization: Bearer header.';
+      case 'basic':
+        return 'Inflow encodes your username and password into an Authorization: Basic header.';
+      case 'apiKey':
+        return 'Send a named API key in a request header or as a query parameter.';
+      default:
+        return 'Choose how this endpoint expects your credentials.';
+    }
+  }
+
   get isSuccessfulResponse(): boolean {
     return this.responseStatus !== null && this.responseStatus >= 200 && this.responseStatus < 300;
   }
@@ -73,22 +107,39 @@ export class HomeComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    const savedTheme = localStorage.getItem('inflow-theme');
-    this.theme = savedTheme === 'dark' ? 'dark' : 'light';
-    this.applyTheme();
+    if (isPlatformBrowser(this.platformId)) {
+      const savedTheme = localStorage.getItem('inflow-theme-preference');
+      this.themePreference = savedTheme === 'dark' || savedTheme === 'light' ? savedTheme : 'system';
+      const systemThemeQuery = window.matchMedia('(prefers-color-scheme: dark)');
+      this.systemThemeQuery = systemThemeQuery;
+      this.theme = this.themePreference === 'system'
+        ? (systemThemeQuery.matches ? 'dark' : 'light')
+        : this.themePreference;
+      this.applyTheme();
+      this.systemThemeQuery.addEventListener('change', this.onSystemThemeChange);
+      this.destroyRef.onDestroy(() => {
+        this.systemThemeQuery?.removeEventListener('change', this.onSystemThemeChange);
+      });
+    }
     this.syncBodyControls();
-    this.syncAuthorizationControl();
+    this.syncAuthorizationControls();
     this.requestForm.controls.method.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.syncBodyControls());
     this.requestForm.controls.contentType.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.syncBodyControls());
-    this.requestForm.controls.authorizationEnabled.valueChanges
+    this.requestForm.controls.authType.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => this.syncAuthorizationControl());
-    this.addParameter();
-    this.addHeader();
+      .subscribe(() => this.syncAuthorizationControls());
+    this.requestForm.controls.apiKeyLocation.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((location) => {
+        const keyName = this.requestForm.controls.apiKeyName;
+        if (keyName.value === 'X-API-Key' || keyName.value === 'api_key') {
+          keyName.setValue(location === 'header' ? 'X-API-Key' : 'api_key', { emitEvent: false });
+        }
+      });
   }
 
   createPair(): PairGroup {
@@ -132,13 +183,29 @@ export class HomeComponent implements OnInit {
 
   toggleTheme(): void {
     this.theme = this.theme === 'light' ? 'dark' : 'light';
+    this.themePreference = this.theme;
     this.applyTheme();
+    localStorage.setItem('inflow-theme-preference', this.themePreference);
   }
 
   private applyTheme(): void {
-    document.documentElement.dataset['theme'] = this.theme;
-    localStorage.setItem('inflow-theme', this.theme);
+    if (this.themePreference === 'system') {
+      delete document.documentElement.dataset['theme'];
+    } else {
+      document.documentElement.dataset['theme'] = this.theme;
+    }
+    document.querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', this.theme === 'dark' ? '#090a09' : '#f5f4ef');
   }
+
+  private readonly onSystemThemeChange = (event: MediaQueryListEvent): void => {
+    if (this.themePreference !== 'system') {
+      return;
+    }
+    this.theme = event.matches ? 'dark' : 'light';
+    this.applyTheme();
+    this.changeDetector.detectChanges();
+  };
 
   private syncBodyControls(): void {
     const canConfigureBody = this.canSendBody;
@@ -158,12 +225,22 @@ export class HomeComponent implements OnInit {
     }
   }
 
-  private syncAuthorizationControl(): void {
-    const authorization = this.requestForm.controls.authorization;
-    if (this.requestForm.controls.authorizationEnabled.value) {
-      authorization.enable({ emitEvent: false });
+  private syncAuthorizationControls(): void {
+    const controls = this.requestForm.controls;
+    const authType = controls.authType.value;
+    this.setControlEnabled(controls.bearerToken, authType === 'bearer');
+    this.setControlEnabled(controls.basicUsername, authType === 'basic');
+    this.setControlEnabled(controls.basicPassword, authType === 'basic');
+    this.setControlEnabled(controls.apiKeyLocation, authType === 'apiKey');
+    this.setControlEnabled(controls.apiKeyName, authType === 'apiKey');
+    this.setControlEnabled(controls.apiKeyValue, authType === 'apiKey');
+  }
+
+  private setControlEnabled<TValue>(control: FormControl<TValue>, enabled: boolean): void {
+    if (enabled) {
+      control.enable({ emitEvent: false });
     } else {
-      authorization.disable({ emitEvent: false });
+      control.disable({ emitEvent: false });
     }
   }
 
@@ -212,12 +289,50 @@ export class HomeComponent implements OnInit {
       headers = headers.append(key, header.value);
     }
 
-    if (form.authorizationEnabled && form.authorization.trim()) {
-      if (/[\r\n]/.test(form.authorization)) {
-        this.failBeforeRequest('The authorization value cannot contain line breaks.');
-        return;
+    switch (form.authType) {
+      case 'bearer': {
+        const token = form.bearerToken.trim();
+        if (/[\r\n]/.test(token)) {
+          this.failBeforeRequest('The bearer token cannot contain line breaks.');
+          return;
+        }
+        if (token) {
+          headers = headers.set('Authorization', `Bearer ${token}`);
+        }
+        break;
       }
-      headers = headers.set('Authorization', form.authorization.trim());
+      case 'basic': {
+        const { basicUsername: username, basicPassword: password } = form;
+        if (username.includes(':')) {
+          this.failBeforeRequest('A Basic authentication username cannot contain a colon.');
+          return;
+        }
+        if (/[\r\n]/.test(username) || /[\r\n]/.test(password)) {
+          this.failBeforeRequest('Basic authentication credentials cannot contain line breaks.');
+          return;
+        }
+        if (username || password) {
+          headers = headers.set('Authorization', `Basic ${this.encodeBasicCredentials(username, password)}`);
+        }
+        break;
+      }
+      case 'apiKey': {
+        const keyName = form.apiKeyName.trim();
+        if (!keyName || !form.apiKeyValue) {
+          this.failBeforeRequest('Enter both an API key name and value.');
+          return;
+        }
+        if (form.apiKeyLocation === 'header') {
+          if (!/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/.test(keyName) || /[\r\n]/.test(form.apiKeyValue)) {
+            this.failBeforeRequest('Check the API key header name and value for invalid characters.');
+            return;
+          }
+          headers = headers.set(keyName, form.apiKeyValue);
+        } else {
+          url.searchParams.append(keyName, form.apiKeyValue);
+        }
+        break;
+      }
     }
 
     const bodyText = form.body.trim();
@@ -257,7 +372,7 @@ export class HomeComponent implements OnInit {
         this.responseBody = this.formatBody(response.body ?? '', this.responseContentType);
         this.finishRequest();
         this.requestState = 'success';
-        this.changeDetector.markForCheck();
+        this.changeDetector.detectChanges();
       },
       error: (error: unknown) => this.handleRequestError(error),
       complete: () => {
@@ -290,7 +405,7 @@ export class HomeComponent implements OnInit {
     } catch {
       this.copyFeedback = 'Could not copy';
     }
-    this.changeDetector.markForCheck();
+    this.changeDetector.detectChanges();
   }
 
   private failBeforeRequest(message: string): void {
@@ -317,12 +432,21 @@ export class HomeComponent implements OnInit {
     this.finishRequest();
     this.requestState = 'error';
     this.activeRequest = undefined;
-    this.changeDetector.markForCheck();
+    this.changeDetector.detectChanges();
   }
 
   private finishRequest(): void {
     this.responseDuration = Math.round(performance.now() - this.requestStartedAt);
     this.responseSize = new Blob([this.responseBody]).size;
+  }
+
+  private encodeBasicCredentials(username: string, password: string): string {
+    const bytes = new TextEncoder().encode(`${username}:${password}`);
+    let binary = '';
+    for (const byte of bytes) {
+      binary += String.fromCharCode(byte);
+    }
+    return btoa(binary);
   }
 
   private readHeaders(headers: HttpHeaders): Array<{ name: string; value: string }> {
