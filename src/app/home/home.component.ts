@@ -1,6 +1,5 @@
 import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
-import { isPlatformBrowser } from '@angular/common';
-import { ChangeDetectorRef, Component, DestroyRef, OnInit, PLATFORM_ID, inject } from '@angular/core';
+import { afterNextRender, ChangeDetectorRef, Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -30,7 +29,6 @@ export class HomeComponent implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly destroyRef = inject(DestroyRef);
   private readonly changeDetector = inject(ChangeDetectorRef);
-  private readonly platformId = inject(PLATFORM_ID);
   private activeRequest?: Subscription;
   private requestStartedAt = 0;
   private systemThemeQuery?: MediaQueryList;
@@ -53,6 +51,10 @@ export class HomeComponent implements OnInit {
     parameters: new FormArray<PairGroup>([]),
     headers: new FormArray<PairGroup>([])
   });
+
+  constructor() {
+    afterNextRender(() => this.initializeBrowserTheme());
+  }
 
   activeSection: RequestSection = 'params';
   responseSection: 'body' | 'headers' = 'body';
@@ -107,20 +109,6 @@ export class HomeComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    if (isPlatformBrowser(this.platformId)) {
-      const savedTheme = localStorage.getItem('inflow-theme-preference');
-      this.themePreference = savedTheme === 'dark' || savedTheme === 'light' ? savedTheme : 'system';
-      const systemThemeQuery = window.matchMedia('(prefers-color-scheme: dark)');
-      this.systemThemeQuery = systemThemeQuery;
-      this.theme = this.themePreference === 'system'
-        ? (systemThemeQuery.matches ? 'dark' : 'light')
-        : this.themePreference;
-      this.applyTheme();
-      this.systemThemeQuery.addEventListener('change', this.onSystemThemeChange);
-      this.destroyRef.onDestroy(() => {
-        this.systemThemeQuery?.removeEventListener('change', this.onSystemThemeChange);
-      });
-    }
     this.syncBodyControls();
     this.syncAuthorizationControls();
     this.requestForm.controls.method.valueChanges
@@ -140,6 +128,22 @@ export class HomeComponent implements OnInit {
           keyName.setValue(location === 'header' ? 'X-API-Key' : 'api_key', { emitEvent: false });
         }
       });
+  }
+
+  private initializeBrowserTheme(): void {
+    const savedTheme = localStorage.getItem('inflow-theme-preference');
+    this.themePreference = savedTheme === 'dark' || savedTheme === 'light' ? savedTheme : 'system';
+    const systemThemeQuery = window.matchMedia('(prefers-color-scheme: dark)');
+    this.systemThemeQuery = systemThemeQuery;
+    this.theme = this.themePreference === 'system'
+      ? (systemThemeQuery.matches ? 'dark' : 'light')
+      : this.themePreference;
+    this.applyTheme();
+    this.systemThemeQuery.addEventListener('change', this.onSystemThemeChange);
+    this.destroyRef.onDestroy(() => {
+      this.systemThemeQuery?.removeEventListener('change', this.onSystemThemeChange);
+    });
+    this.changeDetector.detectChanges();
   }
 
   createPair(): PairGroup {

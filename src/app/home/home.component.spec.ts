@@ -10,7 +10,7 @@ describe('HomeComponent', () => {
   let fixture: ComponentFixture<HomeComponent>;
   let httpTesting: HttpTestingController;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     localStorage.removeItem('inflow-theme-preference');
     spyOn(window, 'matchMedia').and.returnValue(
       jasmine.createSpyObj<MediaQueryList>(
@@ -27,6 +27,7 @@ describe('HomeComponent', () => {
     component = fixture.componentInstance;
     httpTesting = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
+    await fixture.whenStable();
   });
 
   afterEach(() => httpTesting.verify());
@@ -45,7 +46,8 @@ describe('HomeComponent', () => {
     expect(localStorage.getItem('inflow-theme-preference')).toBeNull();
     expect(document.documentElement.hasAttribute('data-theme')).toBeFalse();
 
-    component.toggleTheme();
+    fixture.nativeElement.querySelector('.theme-toggle')?.click();
+    fixture.detectChanges();
 
     expect(component.theme).toBe('light');
     expect(localStorage.getItem('inflow-theme-preference')).toBe('light');

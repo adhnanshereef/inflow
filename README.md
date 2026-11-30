@@ -25,6 +25,7 @@ npm test -- --watch=false
 ```
 
 Production builds prerender the `/` route as static HTML for search crawlers. Output is written to `dist/inflow/browser`.
+The CSP in `src/index.html` allows Angular's hydration bootstrap scripts by hash; refresh those hashes if an Angular upgrade changes the generated scripts.
 
 ## Browser and CORS
 
