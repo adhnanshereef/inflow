@@ -1,249 +1,395 @@
-<div class="parent">
+<div class="workspace-shell">
+  <a class="skip-link" href="#main-content">Skip to API workspace</a>
 
-    <!-- Heading -->
-    <h1>Inflow</h1>
+  <aside class="sidebar" aria-label="Workspace navigation">
+    <a class="brand" href="/" aria-label="Inflow home">
+      <span class="brand-mark" aria-hidden="true">i</span>
+      <span>inflow</span>
+      <span class="brand-version">API WORKSPACE</span>
+    </a>
 
-    <!-- Window --start -->
-    <div class="window">
-        <!-- Top Bar --start -->
-        <div class="top">
-            <!-- Tabs -->
-            <div class="tabs">
-                <!-- Tab -->
-                <div class="tab">
-                    <!-- Type of Request -->
-                    <span class="tab-type  tab-type-{{requestForm.value.type}} ">{{requestForm.value.type}}</span>
-                    <!-- TItle of Tab -->
-                    <h6 class="tab-title">Inflow</h6>
-                    <!-- Clost button -->
-                    <span class="tab-close">&#x2715;</span>
-                </div>
-            </div>
-            <!-- Close, Minimize, Resize Butttons -->
-            <div class="menu-icon">
-                <div class="dot"></div>
-                <div class="dot"></div>
-                <div class="dot"></div>
-            </div>
-
-        </div>
-        <!-- Top Bar --end -->
-
-        <!-- Main area --start -->
-        <form class="main" [formGroup]="requestForm" (ngSubmit)="onSendRequest()">
-            <!-- The top Portion that contains controls of request --start -->
-            <div class="form-top">
-
-                <!-- Area to give URL and select method of request -->
-                <div class="url-container">
-                    <div class="url">
-                        <select formControlName="type">
-                            <option value="GET" selected>GET</option>
-                            <option value="POST">POST</option>
-                            <option value="PUT">PUT</option>
-                            <option value="DELETE">DELETE</option>
-                        </select>
-                        <input formControlName="url" type="text" placeholder="URL">
-                    </div>
-                    <button class="send-button">Send</button>
-
-                </div>
-
-                <!-- Navigater between tab Parameters, Body, Header ...... -->
-                <nav class="top-nav">
-                    <button type="button" [ngClass]="{ active: index === 'bORp' }"
-                        *ngIf="requestForm.value.type === 'POST' || requestForm.value.type === 'PUT'"
-                        (click)="setIndex('bORp')">
-                        Body
-                    </button>
-                    <button type="button" [ngClass]="{ active: index === 'bORp' }"
-                        *ngIf="requestForm.value.type === 'GET'|| requestForm.value.type === 'DELETE'"
-                        (click)="setIndex('bORp')">
-                        Parameters
-                    </button>
-                    <button type="button" [ngClass]="{ active: index === 'headers' }" (click)="setIndex('headers')">
-                        Headers
-                    </button>
-                    <button type="button" [ngClass]="{ active: index === 'authorization' }"
-                        (click)="setIndex('authorization')">
-                        Authorization
-                    </button>
-                </nav>
-
-                <!-- Area to control body, parameters, header ...  --start -->
-
-                <!-- Body, Parameters --start -->
-                <div *ngIf="index === 'bORp'">
-                    <!-- Body  --start -->
-                    <!-- Body will in POST, PUT Request Methods -->
-                    <div class="top-section"
-                        *ngIf="requestForm.value.type === 'POST' || requestForm.value.type === 'PUT'">
-                        <div class="section-options">
-                            <div>
-                                <span>Content Type</span>
-                                <select formControlName="content_type">
-                                    <option value="none">None</option>
-                                    <option value="application/json">application/json</option>
-                                    <option value="application/ld+json">application/ld+json</option>
-                                    <option value="application/hal+json">application/hal+json</option>
-                                    <option value="application/vnd.api+json">application/vnd.api+json</option>
-                                    <option value="application/xml">application/xml</option>
-                                    <option value="text/html">text/html</option>
-                                    <option value="text/plain">text/plain</option>
-                                </select>
-                            </div>
-                        </div>
-                        <div class="section-title-c">
-                            <small class="section-title">
-                                Raw Request Body
-                            </small>
-                        </div>
-
-                        <div *ngIf="requestForm.value.content_type !== 'none'">
-                            <textarea formControlName="body" class="coding-textarea"
-                                (input)="adjustTextareaHeight($event)"></textarea>
-
-                        </div>
-
-                        <div class="section-none" *ngIf="requestForm.value.content_type === 'none'">
-                            <i class="fa-solid fa-code section-none-i"></i>
-                            <p>This request doesn't have a body</p>
-                        </div>
-
-                    </div>
-                    <!-- Body  --end -->
-                    <!-- Parameters --start -->
-                    <!-- Parameters will be in GET, DELETE Request Methods -->
-                    <div class="top-section"
-                        *ngIf="requestForm.value.type === 'GET'|| requestForm.value.type === 'DELETE'">
-                        <div class="section-options">
-                            <small class="section-title">
-                                Query Parameters
-                            </small>
-                            <div>
-                                <button type="button" (click)="addParameter()"><i class="fa-solid fa-plus"></i></button>
-                                <button type="button" (click)="deleteAllParameters()"><i
-                                        class="fa-solid fa-trash"></i></button>
-                            </div>
-                        </div>
-
-
-                        <div formArrayName="parameters" *ngIf="parameters.controls.length > 0">
-                            <div class="section-inputs">
-                                <div class="section-input" *ngFor="let parameter of parameters.controls; let i = index"
-                                    [formGroupName]="i">
-                                    <input type="text" [placeholder]="'Key ' +(i+1)" formControlName="key">
-                                    <input type="text" [placeholder]="'Value ' +(i+1)" formControlName="value">
-                                    <button type="button" (click)="removeParameter(i)"><i
-                                            class="fa-solid fa-trash"></i></button>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="section-none" *ngIf="parameters.controls.length === 0">
-                            <i class="fa-solid fa-database section-none-i"></i>
-                            <p>This request doesn't have any parameters</p>
-                            <button type="button" (click)="addParameter()"><i class="fa-solid fa-plus"></i> Add new
-                            </button>
-                        </div>
-
-                    </div>
-                    <!-- Parameters --end -->
-                </div>
-                <!-- Body, Parameters --start -->
-
-                <!-- Headers --start -->
-                <div class="top-section" *ngIf="index === 'headers'">
-                    <div class="section-options">
-                        <small class="section-title">
-                            Header List
-                        </small>
-                        <div>
-                            <button type="button" (click)="addHeader()"><i class="fa-solid fa-plus"></i></button>
-                            <button type="button" (click)="deleteAllHeaders()"><i
-                                    class="fa-solid fa-trash"></i></button>
-                        </div>
-                    </div>
-
-
-                    <div formArrayName="headers" *ngIf="headers.controls.length > 0">
-                        <div class="section-inputs">
-                            <div class="section-input" *ngFor="let header of headers.controls; let i = index"
-                                [formGroupName]="i">
-                                <input type="text" [placeholder]="'Header ' +(i+1)" formControlName="key">
-                                <input type="text" [placeholder]="'Value ' +(i+1)" formControlName="value">
-                                <button type="button" (click)="removeHeader(i)"><i
-                                        class="fa-solid fa-trash"></i></button>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="section-none" *ngIf="headers.controls.length === 0">
-                        <i class="fa-solid fa-puzzle-piece section-none-i"></i>
-                        <p>This request doesn't have any headers</p>
-                        <button type="button" (click)="addHeader()"><i class="fa-solid fa-plus"></i> Add new
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Headers --end -->
-
-                <!-- Authorization --start -->
-                <div class="top-section" *ngIf="index === 'authorization'">
-                    <div class="section-options">
-                        <small class="section-title">
-                            Authorization
-                        </small>
-
-                        <div>
-                            <label class="switch">
-                                <input [formControl]="authorizationCheckControl" type="checkbox">
-                                <span class="slider round"></span>
-                            </label>
-                        </div>
-
-                    </div>
-
-
-                    <div *ngIf="requestForm.value.authorization.check === true">
-                        <input class="section-single-input" type="text" placeholder="Value"
-                            [formControl]="authorizationValueControl">
-                    </div>
-
-                    <div class="section-none" *ngIf="requestForm.value.authorization.check === false">
-                        <i class="fa-solid fa-lock section-none-i"></i>
-                        <p>This request doesn't use any authorization</p>
-                    </div>
-
-                </div>
-                <!-- Authorization --end -->
-
-
-                <!-- Area to control body, parameters, header ...  --end -->
-
-            </div>
-
-            <!-- Top Portion --end -->
-
-            <!-- Bottom Portion contains Reponose -->
-            <div class="form-bottom response-container">
-                <ngx-json-viewer [expanded]="true" [json]="response"></ngx-json-viewer>
-            </div>
-
-
-        </form>
-        <!-- Main area --end -->
-
+    <div class="sidebar-section-heading">
+      <span>COLLECTION</span>
+      <button class="icon-button" type="button" aria-label="Create a new request"
+        title="New request" (click)="request = newRequest(); response = undefined">
+        <span aria-hidden="true">+</span>
+      </button>
     </div>
-    <!-- Window --end -->
+    <div class="collection-heading">
+      <span class="collection-dot" aria-hidden="true"></span>
+      <span>My requests</span>
+      <span class="count">{{ savedRequests.length }}</span>
+    </div>
 
-    <!-- Download Local App -->
-    <app-download></app-download>
+    <div class="saved-list" role="list" aria-label="Saved requests">
+      <p class="sidebar-empty" *ngIf="savedRequests.length === 0">
+        Saved requests will show up here.
+      </p>
+      <div class="saved-item" role="listitem" *ngFor="let saved of savedRequests">
+        <button class="saved-request" type="button" (click)="loadRequest(saved)"
+          [attr.aria-label]="'Open ' + saved.method + ' ' + saved.name">
+          <span class="method-mini" [attr.data-method]="saved.method">{{ saved.method }}</span>
+          <span class="saved-name">{{ saved.name }}</span>
+        </button>
+        <button class="remove-saved" type="button" [attr.aria-label]="'Delete ' + saved.name"
+          title="Delete saved request" (click)="deleteRequest(saved, $event)">×</button>
+      </div>
+    </div>
 
-    <footer class="footer">
-        <span>" Copyright (c) 2023 Adhnan Shereef T "</span>
-        <br>
-        <span>Developed by <a href="https://www.adhnan.me/">Adhnan Shereef T</a>
-        </span>
-    </footer>
+    <div class="sidebar-section-heading history-heading">
+      <span>RECENT HISTORY</span>
+      <button *ngIf="history.length" class="text-button" type="button"
+        (click)="clearHistory()" aria-label="Clear recent request history">Clear</button>
+      <span class="count">{{ history.length }}</span>
+    </div>
+    <div class="history-list" role="list" aria-label="Recent requests">
+      <p class="sidebar-empty" *ngIf="history.length === 0">
+        Your recent requests will appear here.
+      </p>
+      <div role="listitem" *ngFor="let item of history">
+        <button class="history-item" type="button" (click)="replayHistory(item)"
+          [attr.aria-label]="'Load recent ' + item.method + ' request to ' + item.url">
+          <span class="method-mini" [attr.data-method]="item.method">{{ item.method }}</span>
+          <span class="history-url">{{ item.url }}</span>
+          <span class="history-status" [class.status-failed]="item.status < 200 || item.status >= 400">
+            {{ item.status || 'ERR' }}
+          </span>
+        </button>
+      </div>
+    </div>
+
+    <div class="sidebar-footer">
+      <span class="local-indicator" aria-hidden="true"></span>
+      <span>Saved on this device</span>
+    </div>
+  </aside>
+
+  <div class="main-column">
+    <header class="topbar">
+      <div class="breadcrumbs" aria-label="Breadcrumb">
+        <span>Workspace</span><span class="breadcrumb-separator" aria-hidden="true">/</span>
+        <strong>API client</strong>
+      </div>
+      <div class="topbar-actions">
+        <label class="environment-select">
+          <span class="sr-only">Active environment</span>
+          <span class="environment-indicator" aria-hidden="true"></span>
+          <select [ngModel]="activeEnvironmentId" [ngModelOptions]="{standalone: true}"
+            (ngModelChange)="selectEnvironment($event)" aria-label="Active environment">
+            <option *ngFor="let environment of environments" [value]="environment.id">
+              {{ environment.name }}
+            </option>
+          </select>
+        </label>
+        <button class="button button-quiet topbar-button" type="button"
+          (click)="environmentPanelOpen = !environmentPanelOpen"
+          [attr.aria-expanded]="environmentPanelOpen">
+          Environment
+        </button>
+        <button class="button button-quiet topbar-button" type="button"
+          (click)="exportRequests()" [disabled]="savedRequests.length === 0">
+          Export
+        </button>
+        <label class="button button-quiet topbar-button import-button">
+          Import
+          <input type="file" accept="application/json,.json" (change)="importRequests($event)"
+            aria-label="Import Inflow requests from a JSON file">
+        </label>
+      </div>
+    </header>
+
+    <main id="main-content" class="content">
+      <section class="intro" aria-labelledby="page-title">
+        <div class="eyebrow"><span class="eyebrow-dot"></span> YOUR API WORKBENCH</div>
+        <h1 id="page-title">Make every request <span>flow.</span></h1>
+        <p class="intro-copy">
+          A clean, local-first workspace to send API requests, inspect responses, and keep
+          your everyday endpoints close at hand.
+        </p>
+      </section>
+
+      <section class="environment-panel panel" *ngIf="environmentPanelOpen"
+        aria-labelledby="environment-title">
+        <div class="panel-heading">
+          <div>
+            <h2 id="environment-title">Environment variables</h2>
+            <p>Use <code>{{ '{{baseUrl}}' }}</code> or another variable in your request URL.</p>
+          </div>
+          <div class="panel-heading-actions">
+            <button type="button" class="button button-quiet" (click)="newEnvironment()">
+              New environment
+            </button>
+            <button *ngIf="environments.length > 1" type="button" class="button button-quiet"
+              (click)="deleteActiveEnvironment()">Delete</button>
+            <button type="button" class="icon-button" aria-label="Close environment settings"
+              (click)="environmentPanelOpen = false">×</button>
+          </div>
+        </div>
+        <div class="environment-name" *ngIf="activeEnvironment">
+          <label for="environment-name">Name</label>
+          <input id="environment-name" [(ngModel)]="activeEnvironment.name"
+            [ngModelOptions]="{standalone: true}" (ngModelChange)="persistEnvironment()">
+        </div>
+        <div class="pair-list" *ngIf="activeEnvironment">
+          <div class="pair-row pair-row-heading"><span>Variable</span><span>Value</span><span></span></div>
+          <div class="pair-row" *ngFor="let variable of activeEnvironment.variables; let i = index">
+            <input [(ngModel)]="variable.key" [ngModelOptions]="{standalone: true}"
+              (ngModelChange)="persistEnvironment()" [attr.aria-label]="'Variable name ' + (i + 1)"
+              placeholder="baseUrl">
+            <input [type]="isSensitiveHeader(variable.key) ? 'password' : 'text'"
+              [(ngModel)]="variable.value" [ngModelOptions]="{standalone: true}"
+              (ngModelChange)="persistEnvironment()" [attr.aria-label]="'Variable value ' + (i + 1)"
+              placeholder="https://api.example.com">
+            <button type="button" class="remove-pair" [attr.aria-label]="'Remove variable ' + (i + 1)"
+              (click)="removeEnvironmentVariable(i)">×</button>
+          </div>
+          <button type="button" class="add-pair" (click)="addEnvironmentVariable()">+ Add variable</button>
+          <p class="environment-warning">Variables with names like token, secret, or apiKey are not persisted.</p>
+        </div>
+      </section>
+
+      <section class="request-panel panel" aria-labelledby="request-title">
+        <div class="panel-heading request-heading">
+          <div class="request-heading-title">
+            <span class="request-icon" aria-hidden="true">&lt;/&gt;</span>
+            <div>
+              <h2 id="request-title">Request builder</h2>
+              <p>Compose and send an HTTP request</p>
+            </div>
+          </div>
+          <div class="request-actions">
+            <input class="request-name" [(ngModel)]="request.name"
+              [ngModelOptions]="{standalone: true}" aria-label="Request name"
+              placeholder="Request name">
+            <button class="button button-outline" type="button" (click)="saveRequest()"
+              [disabled]="!ready">Save request</button>
+          </div>
+        </div>
+
+        <form class="request-form" (ngSubmit)="sendRequest()">
+          <div class="url-row">
+            <label class="sr-only" for="request-method">HTTP method</label>
+            <select id="request-method" class="method-select" [(ngModel)]="request.method"
+              name="requestMethod" [attr.data-method]="request.method">
+              <option *ngFor="let method of methods" [value]="method">{{ method }}</option>
+            </select>
+            <label class="sr-only" for="request-url">Request URL</label>
+            <input id="request-url" class="url-input" type="text" inputmode="url"
+              [(ngModel)]="request.url" name="requestUrl"
+              placeholder="https://api.example.com/v1/resource"
+              autocomplete="url" spellcheck="false" required>
+            <button class="button button-send" type="submit" [disabled]="loading">
+              <span *ngIf="!loading">Send request <span aria-hidden="true">↗</span></span>
+              <span *ngIf="loading">Sending…</span>
+            </button>
+            <button *ngIf="loading" class="button button-quiet cancel-button" type="button"
+              (click)="cancelRequest()">Cancel</button>
+          </div>
+
+          <div class="request-tabs" role="group" aria-label="Request options">
+            <button *ngFor="let tab of tabs" type="button" (click)="setTab(tab.id)"
+              [class.active]="activeTab === tab.id"
+              [attr.aria-pressed]="activeTab === tab.id"
+              aria-controls="request-tab-content">
+              {{ tab.label }}
+              <span class="tab-count" *ngIf="tab.id === 'params' && request.queryParams.length">
+                {{ request.queryParams.length }}
+              </span>
+              <span class="tab-count" *ngIf="tab.id === 'headers' && request.headers.length">
+                {{ request.headers.length }}
+              </span>
+            </button>
+          </div>
+
+          <div class="request-tab-content" id="request-tab-content">
+            <section *ngIf="activeTab === 'params'" id="request-section-params" aria-label="Query parameters">
+              <div class="section-caption">
+                <div><h3>Query parameters</h3><p>Added to the URL using standard URL encoding.</p></div>
+                <button type="button" class="button button-quiet" (click)="addPair('queryParams')">
+                  + Add parameter
+                </button>
+              </div>
+              <div class="pair-list" *ngIf="request.queryParams.length; else noParams">
+                <div class="pair-row pair-row-heading"><span>Key</span><span>Value</span><span></span></div>
+                <div class="pair-row" *ngFor="let pair of request.queryParams; let i = index">
+                  <input [(ngModel)]="pair.key" [ngModelOptions]="{standalone: true}"
+                    [attr.aria-label]="'Query parameter key ' + (i + 1)" placeholder="key">
+                  <input [(ngModel)]="pair.value" [ngModelOptions]="{standalone: true}"
+                    [attr.aria-label]="'Query parameter value ' + (i + 1)" placeholder="value">
+                  <button type="button" class="remove-pair" [attr.aria-label]="'Remove query parameter ' + (i + 1)"
+                    (click)="removePair('queryParams', i)">×</button>
+                </div>
+              </div>
+              <ng-template #noParams><p class="empty-hint">No query parameters added.</p></ng-template>
+            </section>
+
+            <section *ngIf="activeTab === 'headers'" id="request-section-headers" aria-label="Request headers">
+              <div class="section-caption">
+                <div><h3>Request headers</h3><p>Credential-like headers are omitted when saving.</p></div>
+                <button type="button" class="button button-quiet" (click)="addPair('headers')">
+                  + Add header
+                </button>
+              </div>
+              <div class="pair-list" *ngIf="request.headers.length; else noHeaders">
+                <div class="pair-row pair-row-heading"><span>Header</span><span>Value</span><span></span></div>
+                <div class="pair-row" *ngFor="let pair of request.headers; let i = index">
+                  <input [(ngModel)]="pair.key" [ngModelOptions]="{standalone: true}"
+                    [attr.aria-label]="'Header name ' + (i + 1)" placeholder="Accept">
+                  <input [type]="isSensitiveHeader(pair.key) ? 'password' : 'text'"
+                    [(ngModel)]="pair.value" [ngModelOptions]="{standalone: true}"
+                    [attr.aria-label]="'Header value ' + (i + 1)" placeholder="application/json">
+                  <button type="button" class="remove-pair" [attr.aria-label]="'Remove header ' + (i + 1)"
+                    (click)="removePair('headers', i)">×</button>
+                </div>
+              </div>
+              <ng-template #noHeaders><p class="empty-hint">No custom headers added.</p></ng-template>
+            </section>
+
+            <section *ngIf="activeTab === 'body'" id="request-section-body" aria-label="Request body">
+              <div class="section-caption body-caption">
+                <div><h3>Request body</h3><p>Enter a raw JSON, text, or XML payload.</p></div>
+                <label class="content-type">
+                  <span class="sr-only">Body content type</span>
+                  <select [(ngModel)]="request.contentType" name="requestContentType">
+                    <option value="application/json">JSON</option>
+                    <option value="text/plain">Text</option>
+                    <option value="application/xml">XML</option>
+                    <option value="application/x-www-form-urlencoded">Form URL encoded</option>
+                  </select>
+                </label>
+              </div>
+              <textarea class="body-editor" [(ngModel)]="request.body" name="requestBody"
+                aria-label="Raw request body" spellcheck="false"
+                placeholder='{\n  "message": "Hello, API"\n}'></textarea>
+            </section>
+
+            <section *ngIf="activeTab === 'auth'" id="request-section-auth" aria-label="Request authorization">
+              <div class="section-caption">
+                <div><h3>Authorization</h3><p>Secrets are used for this request only; they are never saved.</p></div>
+              </div>
+              <div class="auth-form">
+                <label for="auth-type">Type</label>
+                <select id="auth-type" [(ngModel)]="authType" name="authType">
+                  <option value="none">No authentication</option>
+                  <option value="bearer">Bearer token</option>
+                  <option value="basic">Basic authentication</option>
+                  <option value="apiKey">API key header</option>
+                </select>
+                <ng-container [ngSwitch]="authType">
+                  <label *ngSwitchCase="'bearer'" for="auth-token">Token</label>
+                  <input *ngSwitchCase="'bearer'" id="auth-token" type="password"
+                    [(ngModel)]="authToken" name="authToken" autocomplete="off">
+                  <ng-container *ngSwitchCase="'basic'">
+                    <label for="auth-username">Username</label>
+                    <input id="auth-username" [(ngModel)]="authUsername" name="authUsername"
+                      autocomplete="off">
+                    <label for="auth-password">Password</label>
+                    <input id="auth-password" type="password" [(ngModel)]="authPassword"
+                      name="authPassword" autocomplete="new-password">
+                  </ng-container>
+                  <ng-container *ngSwitchCase="'apiKey'">
+                    <label for="auth-key">Header name</label>
+                    <input id="auth-key" [(ngModel)]="authKey" name="authKey" placeholder="X-API-Key">
+                    <label for="auth-value">API key</label>
+                    <input id="auth-value" type="password" [(ngModel)]="authValue" name="authValue"
+                      autocomplete="off">
+                  </ng-container>
+                </ng-container>
+              </div>
+              <p class="security-note">Credentials stay in memory and are cleared when you leave this page.</p>
+            </section>
+          </div>
+        </form>
+
+        <div class="privacy-note">
+          <span aria-hidden="true">⌑</span>
+          Requests are sent directly from your browser. Saved request data stays in this browser.
+          Avoid saving passwords, tokens, or sensitive payloads.
+        </div>
+      </section>
+
+      <section class="response-panel panel" aria-labelledby="response-title">
+        <div class="panel-heading response-heading">
+          <div class="request-heading-title">
+            <span class="response-icon" aria-hidden="true">↓</span>
+            <div>
+              <h2 id="response-title">Response</h2>
+              <p *ngIf="!response && !loading">Response details appear here after a request.</p>
+              <p *ngIf="loading" aria-live="polite">Waiting for the server…</p>
+            </div>
+          </div>
+          <div class="response-meta" *ngIf="response" role="status" aria-live="polite"
+            aria-atomic="true" aria-label="Response details">
+            <span class="status-pill" [class.status-failed]="response.isError">
+              {{ response.status || 'Network error' }}
+              <span *ngIf="response.statusText">{{ response.statusText }}</span>
+            </span>
+            <span>{{ response.duration }} ms</span>
+            <span>{{ formatBytes(response.size) }}</span>
+            <button type="button" class="button button-quiet" (click)="copyResponse()"
+              aria-label="Copy response body">Copy body</button>
+          </div>
+        </div>
+        <div class="response-content" *ngIf="response; else responsePlaceholder">
+          <pre class="response-body" aria-label="Response body">{{ response.body }}</pre>
+          <details class="response-headers" *ngIf="response.headers.length">
+            <summary>Response headers <span class="count">{{ response.headers.length }}</span></summary>
+            <dl>
+              <ng-container *ngFor="let header of response.headers">
+                <dt>{{ header.key }}</dt><dd>{{ header.value }}</dd>
+              </ng-container>
+            </dl>
+          </details>
+        </div>
+        <ng-template #responsePlaceholder>
+          <div class="response-placeholder" [class.response-waiting]="loading">
+            <div class="response-placeholder-icon" aria-hidden="true">{{ loading ? '◌' : '{ }' }}</div>
+            <strong>{{ loading ? 'Request in progress' : 'Ready when you are' }}</strong>
+            <span>{{ loading ? 'Your response will show up here.' : 'Send a request to inspect its response.' }}</span>
+          </div>
+        </ng-template>
+      </section>
+
+      <section class="local-api panel" aria-labelledby="local-api-title">
+        <div class="local-api-icon" aria-hidden="true">↗</div>
+        <div>
+          <h2 id="local-api-title">Working with a local API?</h2>
+          <p>
+            Browser security still applies: your API must allow this app’s origin with CORS.
+            Secure browser contexts may also ask permission before connecting to localhost or
+            your local network. Inflow does not proxy requests or bypass those protections.
+          </p>
+        </div>
+      </section>
+
+      <section class="seo-content" aria-labelledby="about-title">
+        <h2 id="about-title">A simple API client, built for your workflow</h2>
+        <p>
+          Inflow is a browser-based HTTP API client for composing requests, organizing
+          endpoints, and inspecting responses. Work with common HTTP methods, query parameters,
+          headers, JSON and text bodies, and Bearer, Basic, or API-key authentication.
+        </p>
+        <div class="feature-grid">
+          <article>
+            <h3>Keep requests close</h3>
+            <p>Save requests, reuse environment variables, and export or import a portable JSON collection.</p>
+          </article>
+          <article>
+            <h3>Inspect every response</h3>
+            <p>Review response status, headers, body, request duration, and approximate payload size.</p>
+          </article>
+          <article>
+            <h3>Local-first by design</h3>
+            <p>Your workspace stays in this browser. Request history omits bodies and redacts sensitive query values.</p>
+          </article>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="toast" *ngIf="message" [attr.data-kind]="messageKind" role="status" aria-live="polite">
+    <span class="toast-mark" aria-hidden="true">{{ messageKind === 'error' ? '!' : '✓' }}</span>
+    {{ message }}
+    <button type="button" aria-label="Dismiss notification" (click)="message = ''">×</button>
+  </div>
 </div>
