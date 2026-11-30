@@ -1,284 +1,347 @@
-import { Component, OnInit } from '@angular/core';
-import { FormBuilder, FormGroup, FormArray, FormControl } from '@angular/forms';
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
+import { ChangeDetectorRef, Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormArray, FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription, TimeoutError, timeout } from 'rxjs';
+import { DownloadComponent } from '../download/download.component';
 
-// Interface for parameters
-interface Parameter {
-  key: string;
-  value: string;
-}
+type RequestMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD' | 'OPTIONS';
+type RequestSection = 'params' | 'headers' | 'body' | 'auth';
+type Theme = 'light' | 'dark';
 
-// Component decorator
+type PairGroup = FormGroup<{
+  key: FormControl<string>;
+  value: FormControl<string>;
+}>;
+
 @Component({
   selector: 'app-home',
+  standalone: true,
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, DownloadComponent],
   templateUrl: './home.component.html',
-  styleUrls: [
-    './styles/home.component.css',
-    './styles/home2.component.css',
-    './styles/home3.component.css',
-    './styles/home4.component.css',
-  ],
 })
-
-// Component class
 export class HomeComponent implements OnInit {
-  // Variables
-  response: any = { message: 'Send a request!' };
-  index: string = 'bORp';
-  requestForm: FormGroup = new FormGroup({});
+  private readonly http = inject(HttpClient);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly changeDetector = inject(ChangeDetectorRef);
+  private activeRequest?: Subscription;
+  private requestStartedAt = 0;
 
-  constructor(private formBuilder: FormBuilder, private http: HttpClient) {}
+  readonly methods: RequestMethod[] = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'];
+  readonly currentYear = new Date().getFullYear();
+  readonly requestForm = new FormGroup({
+    method: new FormControl<RequestMethod>('GET', { nonNullable: true }),
+    url: new FormControl('https://catfact.ninja/fact', { nonNullable: true }),
+    contentType: new FormControl('application/json', { nonNullable: true }),
+    body: new FormControl('{\n  "title": "Hello from Inflow",\n  "body": "A clean request workspace.",\n  "userId": 1\n}', { nonNullable: true }),
+    authorizationEnabled: new FormControl(false, { nonNullable: true }),
+    authorization: new FormControl('', { nonNullable: true }),
+    parameters: new FormArray<PairGroup>([]),
+    headers: new FormArray<PairGroup>([])
+  });
 
-  // Function to initialize the form
-  ngOnInit() {
-    // Initializing the form
-    this.requestForm = this.formBuilder.group({
-      type: 'GET',
-      url: '',
-      body: '{}',
-      content_type: 'application/json',
-      authorization: this.formBuilder.group({
-        check: false,
-        value: '',
-      }),
-      parameters: this.formBuilder.array([]), // Initialize parameters array
-      headers: this.formBuilder.array([]), // Initialize headers array
-    });
+  activeSection: RequestSection = 'params';
+  responseSection: 'body' | 'headers' = 'body';
+  theme: Theme = 'light';
+  requestState: 'idle' | 'loading' | 'success' | 'error' = 'idle';
+  responseStatus: number | null = null;
+  responseStatusText = '';
+  responseDuration: number | null = null;
+  responseSize: number | null = null;
+  responseContentType = '';
+  responseBody = '';
+  responseHeaders: Array<{ name: string; value: string }> = [];
+  errorMessage = '';
+  copyFeedback = '';
 
-    // Adding a default parameter
+  get parameters(): FormArray<PairGroup> {
+    return this.requestForm.controls.parameters;
+  }
+
+  get headers(): FormArray<PairGroup> {
+    return this.requestForm.controls.headers;
+  }
+
+  get isSuccessfulResponse(): boolean {
+    return this.responseStatus !== null && this.responseStatus >= 200 && this.responseStatus < 300;
+  }
+
+  get canSendBody(): boolean {
+    return !['GET', 'HEAD'].includes(this.requestForm.controls.method.value);
+  }
+
+  ngOnInit(): void {
+    const savedTheme = localStorage.getItem('inflow-theme');
+    this.theme = savedTheme === 'dark' ? 'dark' : 'light';
+    this.applyTheme();
+    this.syncBodyControls();
+    this.syncAuthorizationControl();
+    this.requestForm.controls.method.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.syncBodyControls());
+    this.requestForm.controls.contentType.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.syncBodyControls());
+    this.requestForm.controls.authorizationEnabled.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.syncAuthorizationControl());
     this.addParameter();
-    // Adding a default header
     this.addHeader();
   }
 
-  // Getter for authorization value control
-  get authorizationValueControl(): FormControl {
-    return this.requestForm.get('authorization.value') as FormControl;
-  }
-
-  // Getter for authorization type control
-  get authorizationCheckControl(): FormControl {
-    return this.requestForm.get('authorization.check') as FormControl;
-  }
-
-  // Getter for parameters
-  get parameters() {
-    return this.requestForm.get('parameters') as FormArray;
-  }
-
-  // Function to add a parameter
-  addParameter() {
-    const parameterGroup = this.formBuilder.group({
-      key: '',
-      value: '',
+  createPair(): PairGroup {
+    return new FormGroup({
+      key: new FormControl('', { nonNullable: true }),
+      value: new FormControl('', { nonNullable: true })
     });
-    this.parameters.push(parameterGroup);
   }
 
-  // Function to remove a parameter
-  removeParameter(index: number) {
+  addParameter(): void {
+    this.parameters.push(this.createPair());
+  }
+
+  removeParameter(index: number): void {
     this.parameters.removeAt(index);
   }
 
-  // Function to delete all parameters
-  deleteAllParameters() {
+  deleteAllParameters(): void {
     this.parameters.clear();
   }
 
-  // Getter for headers
-  get headers() {
-    return this.requestForm.get('headers') as FormArray;
+  addHeader(): void {
+    this.headers.push(this.createPair());
   }
 
-  // Function to add a header
-  addHeader() {
-    const headerGroup = this.formBuilder.group({
-      key: '',
-      value: '',
-    });
-    this.headers.push(headerGroup);
-  }
-
-  // Function to remove a header
-  removeHeader(index: number) {
+  removeHeader(index: number): void {
     this.headers.removeAt(index);
   }
 
-  // Function to delete all headers
-  deleteAllHeaders() {
+  deleteAllHeaders(): void {
     this.headers.clear();
   }
 
-  // To navigate among the tabs
-  setIndex(index: string) {
-    this.index = index;
+  setSection(section: RequestSection): void {
+    this.activeSection = section;
   }
 
-  // Function to adjust the height of the textarea
-  adjustTextareaHeight(event: any): void {
-    const textarea = event.target as HTMLTextAreaElement;
-    if (textarea) {
-      textarea.style.height = 'auto';
-      textarea.style.height = textarea.scrollHeight + 'px';
-    }
+  setResponseSection(section: 'body' | 'headers'): void {
+    this.responseSection = section;
   }
 
-  // Function to send the request
-  onSendRequest() {
-    // Setting the response to loading
-    this.response = 'Loading...';
+  toggleTheme(): void {
+    this.theme = this.theme === 'light' ? 'dark' : 'light';
+    this.applyTheme();
+  }
 
-    // Getting the form values
-    let { type, url, body, parameters, content_type } = this.requestForm.value;
+  private applyTheme(): void {
+    document.documentElement.dataset['theme'] = this.theme;
+    localStorage.setItem('inflow-theme', this.theme);
+  }
 
-    // Preparing the headers
-    const headers = this.prepareHeaders();
+  private syncBodyControls(): void {
+    const canConfigureBody = this.canSendBody;
+    const contentType = this.requestForm.controls.contentType;
+    const body = this.requestForm.controls.body;
 
-    // Checking for empty URL
-    if (!url) {
-      this.response = { alert: 'URL is required.' };
-      return;
-    }
-
-    // Checking for valid URL
-    try {
-      new URL(url);
-    } catch (error) {
-      this.response = 'Invalid URL';
-      return;
-    }
-
-    // Calling the API
-    if (type === 'GET') {
-      // Checking for empty parameters
-      const validParameters = parameters.filter(
-        (param: Parameter) => param.key.trim() !== ''
-      );
-      // Constructing the full URL with parameters
-      const fullUrl =
-        validParameters.length > 0
-          ? `${url}?${validParameters
-              .map((param: Parameter) => `${param.key}=${param.value}`)
-              .join('&')}`
-          : url;
-      // Sending the GET request
-      this.http.get(fullUrl, { headers }).subscribe(
-        (res) => {
-          this.response = res;
-        },
-        (error) => {
-          this.response = error;
-        }
-      );
-
-      // Completed the GET request
-    } else if (type === 'POST') {
-      // Checking whether the body is valid JSON
-      if (content_type != 'none') {
-        try {
-          body = JSON.parse(body);
-        } catch (error) {
-          this.response = 'Sending......';
-        }
-      }
-      // Sending the POST request
-      this.http
-        .post(url, content_type != 'none' ? body : null, { headers })
-        .subscribe(
-          (res) => {
-            this.response = res;
-          },
-          (error) => {
-            this.response = error;
-          }
-        );
-      // Completed the POST request
-    } else if (type === 'PUT') {
-      // Checking whether the body is valid JSON
-      if (content_type != 'none') {
-        try {
-          body = JSON.parse(body);
-        } catch (error) {
-          this.response = 'Sending......';
-        }
-      }
-      // Sending the PUT request
-      this.http
-        .put(url, content_type != 'none' ? body : null, { headers })
-        .subscribe(
-          (res) => {
-            this.response = res;
-          },
-          (error) => {
-            this.response = error;
-          }
-        );
-      // Completed the PUT request
-    } else if (type === 'DELETE') {
-      // Checking for empty parameters
-      const validParameters = parameters.filter(
-        (param: Parameter) => param.key.trim() !== ''
-      );
-      // Constructing the full URL with parameters
-      const fullUrl =
-        validParameters.length > 0
-          ? `${url}?${validParameters
-              .map((param: Parameter) => `${param.key}=${param.value}`)
-              .join('&')}`
-          : url;
-      // Sending the DELETE request
-      this.http.delete(fullUrl, { headers }).subscribe(
-        (res) => {
-          this.response = res;
-        },
-        (error) => {
-          this.response = error;
-        }
-      );
-      // Completed the DELETE request
+    if (canConfigureBody) {
+      contentType.enable({ emitEvent: false });
     } else {
-      // Invalid request type
-      this.response = 'Invalid request type!';
+      contentType.disable({ emitEvent: false });
     }
-    // End of API call
+
+    if (canConfigureBody && contentType.value !== 'none') {
+      body.enable({ emitEvent: false });
+    } else {
+      body.disable({ emitEvent: false });
+    }
   }
-  // End of onSendRequest()
 
-  // Helper function to prepare headers from the form
-  prepareHeaders(): HttpHeaders {
-    const headerControls = this.headers.controls;
-    const tempHeaders: { [key: string]: string } = {}; // Initialize an empty object to store header key-value pairs
+  private syncAuthorizationControl(): void {
+    const authorization = this.requestForm.controls.authorization;
+    if (this.requestForm.controls.authorizationEnabled.value) {
+      authorization.enable({ emitEvent: false });
+    } else {
+      authorization.disable({ emitEvent: false });
+    }
+  }
 
-    // Iterate through the headers array and add key-value pairs to the object
-    headerControls.forEach((control) => {
-      const keyControl = control.get('key');
-      const valueControl = control.get('value');
-      if (keyControl && valueControl) {
-        const key = keyControl.value.trim();
-        const value = valueControl.value.trim();
-        if (key !== '') {
-          tempHeaders[key] = value; // Dynamically add key-value pair to the object
+  onSendRequest(): void {
+    this.activeRequest?.unsubscribe();
+    this.errorMessage = '';
+    this.copyFeedback = '';
+    this.responseBody = '';
+    this.responseHeaders = [];
+    this.responseStatus = null;
+    this.responseStatusText = '';
+    this.responseDuration = null;
+    this.responseSize = null;
+    this.responseContentType = '';
+
+    const form = this.requestForm.getRawValue();
+    let url: URL;
+    try {
+      url = new URL(form.url.trim());
+    } catch {
+      this.failBeforeRequest('Enter a valid request URL.');
+      return;
+    }
+
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+      this.failBeforeRequest('Only HTTP and HTTPS URLs are supported.');
+      return;
+    }
+
+    for (const parameter of form.parameters) {
+      if (parameter.key.trim()) {
+        url.searchParams.append(parameter.key.trim(), parameter.value);
+      }
+    }
+
+    let headers = new HttpHeaders();
+    for (const header of form.headers) {
+      const key = header.key.trim();
+      if (!key) {
+        continue;
+      }
+      if (!/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/.test(key) || /[\r\n]/.test(header.value)) {
+        this.failBeforeRequest('Check the header name and value for invalid characters.');
+        return;
+      }
+      headers = headers.append(key, header.value);
+    }
+
+    if (form.authorizationEnabled && form.authorization.trim()) {
+      if (/[\r\n]/.test(form.authorization)) {
+        this.failBeforeRequest('The authorization value cannot contain line breaks.');
+        return;
+      }
+      headers = headers.set('Authorization', form.authorization.trim());
+    }
+
+    const bodyText = form.body.trim();
+    let requestBody: string | null = null;
+    if (this.canSendBody && bodyText && form.contentType !== 'none') {
+      if (form.contentType.includes('json')) {
+        try {
+          requestBody = JSON.stringify(JSON.parse(bodyText));
+        } catch {
+          this.failBeforeRequest('The request body is not valid JSON. Fix it before sending.');
+          this.activeSection = 'body';
+          return;
         }
+      } else {
+        requestBody = form.body;
+      }
+
+      if (!headers.has('Content-Type')) {
+        headers = headers.set('Content-Type', form.contentType);
+      }
+    }
+
+    this.requestState = 'loading';
+    this.requestStartedAt = performance.now();
+    this.activeRequest = this.http.request(form.method, url.toString(), {
+      body: requestBody,
+      headers,
+      observe: 'response',
+      priority: 'high',
+      responseType: 'text'
+    }).pipe(timeout({ first: 30000 })).subscribe({
+      next: (response) => {
+        this.responseStatus = response.status;
+        this.responseStatusText = response.statusText;
+        this.responseContentType = response.headers.get('content-type') ?? '';
+        this.responseHeaders = this.readHeaders(response.headers);
+        this.responseBody = this.formatBody(response.body ?? '', this.responseContentType);
+        this.finishRequest();
+        this.requestState = 'success';
+        this.changeDetector.markForCheck();
+      },
+      error: (error: unknown) => this.handleRequestError(error),
+      complete: () => {
+        this.activeRequest = undefined;
       }
     });
-
-    // Checking for content type and adding it to the headers if it is not none
-    if (this.requestForm.value.content_type !== 'none') {
-      tempHeaders['Content-Type'] = this.requestForm.value.content_type;
-    }
-
-    // Checking for authorization and adding it to the headers if it is not empty
-    if (
-      this.authorizationCheckControl.value &&
-      this.authorizationValueControl.value !== ''
-    ) {
-      tempHeaders['Authorization'] = this.authorizationValueControl.value;
-    }
-
-    // Convert the object into HttpHeaders
-    const headers = new HttpHeaders(tempHeaders); // Convert the object into HttpHeaders
-
-    return headers;
   }
-  // End of prepareHeaders()
+
+  cancelRequest(): void {
+    if (!this.activeRequest) {
+      return;
+    }
+    this.activeRequest.unsubscribe();
+    this.activeRequest = undefined;
+    this.requestState = 'idle';
+    this.errorMessage = 'Request cancelled.';
+  }
+
+  async copyResponse(): Promise<void> {
+    if (!this.responseBody) {
+      return;
+    }
+    if (!navigator.clipboard) {
+      this.copyFeedback = 'Clipboard unavailable';
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(this.responseBody);
+      this.copyFeedback = 'Copied';
+    } catch {
+      this.copyFeedback = 'Could not copy';
+    }
+    this.changeDetector.markForCheck();
+  }
+
+  private failBeforeRequest(message: string): void {
+    this.requestState = 'error';
+    this.errorMessage = message;
+  }
+
+  private handleRequestError(error: unknown): void {
+    if (error instanceof HttpErrorResponse) {
+      this.responseStatus = error.status || null;
+      this.responseStatusText = error.statusText;
+      this.responseContentType = error.headers.get('content-type') ?? '';
+      this.responseHeaders = this.readHeaders(error.headers);
+      this.responseBody = this.formatBody(error.error, this.responseContentType);
+      this.errorMessage = error.status === 0
+        ? 'Could not reach this endpoint. It may be offline or may not allow requests from this site (CORS).'
+        : `The server returned ${error.status}${error.statusText ? ` ${error.statusText}` : ''}.`;
+    } else if (error instanceof TimeoutError) {
+      this.errorMessage = 'The request timed out after 30 seconds.';
+    } else {
+      this.errorMessage = 'The request could not be completed.';
+    }
+
+    this.finishRequest();
+    this.requestState = 'error';
+    this.activeRequest = undefined;
+    this.changeDetector.markForCheck();
+  }
+
+  private finishRequest(): void {
+    this.responseDuration = Math.round(performance.now() - this.requestStartedAt);
+    this.responseSize = new Blob([this.responseBody]).size;
+  }
+
+  private readHeaders(headers: HttpHeaders): Array<{ name: string; value: string }> {
+    return headers.keys()
+      .sort((left, right) => left.localeCompare(right))
+      .map((name) => ({ name, value: headers.get(name) ?? '' }));
+  }
+
+  private formatBody(body: unknown, contentType: string): string {
+    if (typeof body !== 'string') {
+      return body == null ? '' : JSON.stringify(body, null, 2);
+    }
+    if (!body || !contentType.toLowerCase().includes('json')) {
+      return body;
+    }
+    try {
+      return JSON.stringify(JSON.parse(body), null, 2);
+    } catch {
+      return body;
+    }
+  }
 }

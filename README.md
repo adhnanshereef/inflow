@@ -1,36 +1,30 @@
 # Inflow
 
-This project was generated with [Angular CLI](https://github.com/angular/angular-cli) version 16.2.0.
+Inflow is a browser-based API request workspace built with Angular 22. It supports common HTTP methods, query parameters, custom headers, JSON/text/XML request bodies, authorization headers, and response status, headers, timing, and body inspection. Request details are held in the current browser session; Inflow does not save credentials or send request contents to analytics.
 
-## Development server
+## Requirements
 
-Run `ng serve` ( `ng serve --host=0.0.0.0` in codespaces ) for a dev server. Navigate to `http://localhost:4200/`. The application will automatically reload if you change any of the source files.
+- Node.js 26 or another version supported by Angular 22
+- npm
 
-## Code scaffolding
+## Run locally
 
-Run `ng generate component component-name` to generate a new component. You can also use `ng generate directive|pipe|service|class|guard|interface|enum|module`.
+```bash
+npm install
+npm start
+```
 
-## Build
+Open `http://localhost:4200/`. The development server reloads when application files change.
 
-Run `ng build` to build the project. The build artifacts will be stored in the `dist/` directory.
+## Build and test
 
-## Running unit tests
+```bash
+npm run build
+npm test -- --watch=false
+```
 
-Run `ng test` to execute the unit tests via [Karma](https://karma-runner.github.io).
+Production build output is written to `dist/inflow/browser`.
 
-## Running end-to-end tests
+## Browser and CORS
 
-Run `ng e2e` to execute the end-to-end tests via a platform of your choice. To use this command, you need to first add a package that implements end-to-end testing capabilities.
-
-## Further help
-
-To get more help on the Angular CLI use `ng help` or go check out the [Angular CLI Overview and Command Reference](https://angular.io/cli) page.
-
-
-# Api List
-- https://catfact.ninja/fact
-- https://api.adviceslip.com/advice
-- https://api.kanye.rest/
-- https://api.chucknorris.io/jokes/random
-- https://api.coindesk.com/v1/bpi/currentprice.json
-
+Requests are made directly from your browser to the endpoint. An API on another origin must permit the Inflow origin (`https://inflow.adhnan.me`) through its CORS policy. Browsers may also restrict requests to private-network or localhost services. Inflow does not proxy requests or transmit API credentials through a third-party server.
