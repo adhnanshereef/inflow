@@ -26,10 +26,6 @@ npm test -- --watch=false
 
 Production builds prerender the `/` route as static HTML for search crawlers. Output is written to `dist/inflow/browser`.
 
-## Cloudflare Pages
-
-`wrangler.jsonc` points Cloudflare Pages to the Angular browser build output. When connecting the Git repository, use `npm run build` as the build command; Cloudflare uses the Wrangler configuration for the published directory.
-
 ## Browser and CORS
 
 Requests are made directly from your browser to the endpoint. An API on another origin must permit the Inflow origin (`https://inflow.adhnan.me`) through its CORS policy. Browsers may also restrict requests to private-network or localhost services. Inflow does not proxy requests or transmit API credentials through a third-party server.

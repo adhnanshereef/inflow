@@ -1,4 +1,9 @@
 {
+  "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "inflow",
-  "pages_build_output_dir": "./dist/inflow/browser"
+  "compatibility_date": "2026-11-30",
+  "assets": {
+    "directory": "./dist/inflow/browser",
+    "not_found_handling": "single-page-application"
+  }
 }
